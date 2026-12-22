@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#050817">
+<title>Void Crew — social deduction in deep space</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" data-screen="lobby">
+
+  <!-- ============================== LOBBY ============================== -->
+  <section id="screen-lobby" class="screen lobby">
+    <canvas id="lobbyStars" class="stars-canvas" aria-hidden="true"></canvas>
+
+    <div class="lobby-wrap">
+      <header class="lobby-top">
+        <h1 class="logo" aria-label="Void Crew">
+          <span class="logo-main"><span class="logo-word">VOID</span><span class="logo-word logo-accent">CREW</span></span>
+          <span class="logo-sub">ISV MERIDIAN · TRUST NO VISOR</span>
+        </h1>
+        <button id="btnLobbyAi" class="chunky-btn teal lobby-mode" type="button" title="Single-player lobby: every other crewmate is an AI bot. Opens ship rules.">SOLO · AI</button>
+      </header>
+
+      <div class="lobby-grid">
+        <!-- left: crew slots, just like a classic lobby player list -->
+        <aside class="lobby-side">
+          <div class="crew-head"><span>CREW</span><span id="manifestCount">8 aboard</span></div>
+          <div id="rosterStrip" class="crew-list"></div>
+          <div class="side-caption">
+            <strong id="ctaHeadline">8 crew · 2 impostors</strong>
+            <span id="ctaSub">AI crewmates, full rounds, zero setup.</span>
+          </div>
+          <div class="side-actions">
+            <button id="btnStart" class="chunky-btn green start-btn" type="button"><span>START</span><span class="btn-arrow" aria-hidden="true">▶</span></button>
+            <div class="side-row">
+              <button id="btnOpenLook" class="chunky-btn" type="button">Look</button>
+              <button id="btnOpenRules" class="chunky-btn" type="button">Rules</button>
+              <button id="btnHelpTop" class="chunky-btn" type="button">How to</button>
+              <button id="btnSoundLobby" class="chunky-btn" type="button" aria-pressed="true">Sound: on</button>
+            </div>
+          </div>
+        </aside>
+
+        <!-- right: big dark ship view, like the lobby background panel -->
+        <div class="lobby-preview">
+          <canvas id="lookPreview" aria-label="Live view of the ISV Meridian with your crewmate standing in the Cafeteria"></canvas>
+          <div class="preview-tag"><span class="live-dot"></span> ISV MERIDIAN · LIVE SHIP VIEW</div>
+          <div class="preview-meta">
+            <div><span class="meta-label">CREWMATE</span><strong id="previewName">You</strong></div>
+            <div class="meta-right"><span class="meta-label">STATUS</span><strong id="previewStatus">Ready to board</strong></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- tailor / ship rules / how to play: opens as a sheet from the lobby buttons -->
+    <div id="lobbySheet" class="modal lobby-sheet" hidden>
+      <div class="modal-card lobby-sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+        <header class="modal-head">
+          <div><p class="eyebrow">CREWMATE TERMINAL</p><h2 id="sheetTitle">Tailor</h2></div>
+          <button id="btnSheetClose" class="close-btn" type="button" aria-label="Close">✕</button>
+        </header>
+        <div class="tabs" role="tablist" aria-label="Lobby sections">
+          <button class="lobby-tab active" data-tab="look" role="tab" aria-selected="true" type="button">Tailor</button>
+          <button class="lobby-tab" data-tab="setup" role="tab" aria-selected="false" type="button">Ship rules</button>
+          <button class="lobby-tab" data-tab="how" role="tab" aria-selected="false" type="button">How to play</button>
+        </div>
+        <div class="sheet-body">
+      <div id="tab-look" class="tab-panel" role="tabpanel">
+        <div class="look-grid">
+          <div class="look-col">
+            <label class="field-label" for="nameInput">Name tag</label>
+            <input id="nameInput" class="name-input" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Your name" value="You">
+            <div class="field-label row-between"><span>Suit colour</span><span id="colorName" class="field-value">Red</span></div>
+            <div id="colorGrid" class="color-grid" role="radiogroup" aria-label="Suit colour"></div>
+          </div>
+          <div class="look-col">
+            <div class="field-label row-between"><span>Visor tint</span><span id="visorName" class="field-value">Aqua</span></div>
+            <div id="visorGrid" class="visor-grid" role="radiogroup" aria-label="Visor tint"></div>
+            <div class="field-label row-between"><span>Hat</span><span id="hatName" class="field-value">Bare</span></div>
+            <div id="hatGrid" class="chip-grid" role="radiogroup" aria-label="Hat"></div>
+            <div class="field-label row-between"><span>Pet</span><span id="petName" class="field-value">No pet</span></div>
+            <div id="petGrid" class="chip-grid" role="radiogroup" aria-label="Pet"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-setup" class="tab-panel" role="tabpanel" hidden>
+        <div class="setup-grid">
+          <div id="settingsGrid" class="settings-grid"></div>
+          <div class="settings-extras">
+            <button id="btnTaskBar" class="setting-cycle" type="button"><span>Task bar</span><strong id="taskBarModeLabel">Always</strong></button>
+            <button id="toggleAnon" class="setting-toggle" type="button" aria-pressed="false"><span>Anonymous votes</span><strong>Off</strong></button>
+            <button id="toggleConfirm" class="setting-toggle" type="button" aria-pressed="true"><span>Confirm ejects</span><strong>On</strong></button>
+            <button id="btnResetSettings" class="text-btn" type="button">Reset to defaults</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-how" class="tab-panel" role="tabpanel" hidden>
+        <div class="how-grid">
+          <div class="how-item"><span class="how-num">01</span><h3>Do your tasks</h3><p>Crewmates win by filling the task bar, or by ejecting every impostor. Walk to the task spots around the ship and hold <kbd>E</kbd> / tap <b>Use</b>.</p></div>
+          <div class="how-item"><span class="how-num">02</span><h3>Watch the crew</h3><p>Your vision is short. Bodies, vents and people leaving rooms are clues. Report a body or hit the red button in Cafeteria to call a meeting.</p></div>
+          <div class="how-item"><span class="how-num">03</span><h3>If you're the impostor</h3><p>Fake tasks, kill crewmates on cooldown, slip into vents, and sabotage the ship. Win by reaching equal numbers or finishing a critical sabotage.</p></div>
+          <div class="how-item"><span class="how-num">04</span><h3>Meetings &amp; voting</h3><p>Talk it out, then vote. The crewmate with the most votes is ejected. A tie or a Skip majority ejects nobody. The dead become ghosts who can still finish tasks.</p></div>
+        </div>
+        <div class="how-controls">
+          <div><span class="keycap">W A S D</span><span>Move</span></div>
+          <div><span class="keycap">E</span><span>Use / hold to fix</span></div>
+          <div><span class="keycap">Q</span><span>Kill</span></div>
+          <div><span class="keycap">F</span><span>Sabotage</span></div>
+          <div><span class="keycap">R</span><span>Report</span></div>
+          <div><span class="keycap">Tab</span><span>Ship map</span></div>
+        </div>
+        <p class="tailor-note">On a phone or tablet, drag anywhere on the play field (or the joystick) to steer and use the round buttons on the right. This is a single-player round: every other crewmate is an AI bot with its own tasks, suspicions and votes.</p>
+      </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== ROLE INTRO ============================== -->
+  <section id="screen-intro" class="screen intro" hidden>
+    <canvas id="introStars" class="stars-canvas" aria-hidden="true"></canvas>
+    <div class="intro-wrap">
+      <div class="intro-card" id="introCard">
+        <p class="eyebrow" id="introKicker">CREW MANIFEST SEALED</p>
+        <div class="intro-bean"><canvas id="introBean" aria-hidden="true"></canvas></div>
+        <h2 id="introTitle">CREWMATE</h2>
+        <p class="intro-sub" id="introSub">Finish your tasks. Find the impostor.</p>
+        <ul id="introLines" class="intro-lines"></ul>
+        <div id="introTeam" class="intro-team" hidden></div>
+        <button id="btnEnter" class="primary-btn" type="button"><span>Enter the Meridian</span><span class="btn-arrow" aria-hidden="true">→</span></button>
+        <p class="intro-foot">The airlock seals behind you. Nobody can leave until the mission ends.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== GAME ============================== -->
+  <section id="screen-game" class="screen game" hidden>
+    <canvas id="gameCanvas" aria-label="Top-down view of the ISV Meridian"></canvas>
+
+    <div id="hud">
+      <!-- top left: task console — progress bar, note, task list, vertical tab -->
+      <div id="taskCard" class="task-card">
+        <div class="task-console">
+          <div id="taskBarWrap" class="task-bar-wrap">
+            <span class="task-bar-label">TOTAL TASKS COMPLETED</span>
+            <div id="taskBar" class="task-bar"><div id="taskBarFill"></div></div>
+          </div>
+          <div class="task-texts">
+            <p id="taskNote" class="task-note"></p>
+            <p class="task-head"><span class="dot" id="taskDot" hidden></span><span id="taskHeaderLabel">Tasks:</span><span id="taskCount" hidden>0/0</span></p>
+            <div id="taskBodyHud" class="task-body">
+              <ul id="taskList" class="task-list"></ul>
+            </div>
+          </div>
+        </div>
+        <button id="btnTaskToggle" class="task-tab" type="button" aria-expanded="true" aria-controls="taskBodyHud" aria-label="Show or hide the task list"><span>TASKS</span><i aria-hidden="true">◂</i></button>
+      </div>
+
+      <!-- top centre: alerts only -->
+      <div class="top-center">
+        <div id="statusChips" class="status-chips"></div>
+        <div id="alertBanner" class="alert-banner" hidden>
+          <span class="alert-icon" aria-hidden="true">!</span>
+          <div><strong id="alertTitle">REACTOR MELTDOWN</strong><span id="alertSub">Reach the reactor rods</span></div>
+          <span id="alertTimer" class="alert-timer">32</span>
+        </div>
+      </div>
+
+      <!-- top right: round icon buttons -->
+      <div class="hud-utils">
+        <button id="btnMenu" class="util-btn" type="button" aria-label="Pause menu" title="Menu (Esc)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
+        </button>
+        <button id="btnMap" class="util-btn" type="button" aria-label="Ship map" title="Ship map (Tab)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Zm0 2.2 5 2.1v9.5l-5-2.1V6.2Zm-4 2.1 2.5-1v9.4L5 17.8V8.3Zm11 7.4V8.3l3-1.2v9.5l-3 1.1Z"/></svg>
+        </button>
+      </div>
+
+      <div id="toasts" class="toasts" aria-live="polite"></div>
+
+      <!-- small-screen / ghost note -->
+      <div id="ghostChip" class="ghost-chip" hidden><span>GHOST</span> You can finish tasks. You cannot be seen or hurt.</div>
+
+      <!-- movement -->
+      <div id="joy" class="joy" aria-hidden="true"><div id="joyRing" class="joy-ring"></div><div id="joyKnob" class="joy-knob"></div></div>
+      <div id="keysHint" class="keys-hint"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span><span><kbd>E</kbd> use</span><span><kbd>Tab</kbd> map</span></div>
+
+      <!-- room name, bottom centre -->
+      <div id="roomLabel" class="room-name" aria-live="polite">Cafeteria</div>
+
+      <!-- actions: bottom right cluster -->
+      <div id="actions" class="actions">
+        <button id="btnVent" class="act-btn act-vent" type="button"><span class="act-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h14a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Zm1 4v2h12V7H6Zm0 4v2h12v-2H6Zm0 4v2h12v-2H6Z"/></svg></span><span class="act-name" id="ventBtnLabel">Vent</span><span class="act-key">C</span></button>
+        <button id="btnKill" class="act-btn act-kill" type="button"><span class="act-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.6 1.9 22 3.3 11.6 13.7 10.2 12.3 20.6 1.9ZM8.3 13.5l2.4 2.4-2 2c-.4.4-1 .5-1.5.3l-1.6-.7-.8 2.1-2.9 2.9-1.4-1.4 2.9-2.9 2.1-.8-.7-1.6c-.2-.5-.1-1.1.3-1.5l2-2 .2-.8h1Z"/></svg></span><span class="act-name">Kill</span><span class="act-key">Q</span><span id="killCd" class="act-cd"></span></button>
+        <button id="btnReport" class="act-btn act-report" type="button"><span class="act-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 9.5v5a1 1 0 0 0 1 1h2.2l3.6 3.3c.6.6 1.7.1 1.7-.8V5c0-.9-1.1-1.4-1.7-.8L6.2 7.5H4a1 1 0 0 0-1 1v1Zm13.2-3.9a1 1 0 0 0-.4 1.9 4.6 4.6 0 0 1 0 8.9 1 1 0 0 0 .4 1.9 6.6 6.6 0 0 0 0-12.7Zm-1.6 3.3a1 1 0 0 0-.4 1.9 1.5 1.5 0 0 1 0 2.4 1 1 0 0 0 .4 1.9 3.5 3.5 0 0 0 0-6.2Z"/></svg></span><span class="act-name">Report</span><span class="act-key">R</span></button>
+        <button id="btnSabotage" class="act-btn act-sab" type="button"><span class="act-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13.5 2 4 13.6h6.1L9.3 22 20 9.6h-6.4L13.5 2Z"/></svg></span><span class="act-name">Sabotage</span><span class="act-key">F</span><span id="sabCd" class="act-cd"></span></button>
+        <button id="btnUse" class="use-btn context-none" type="button"><span id="useIcon" class="use-icon" aria-hidden="true">E</span><span class="use-copy"><strong id="useLabel">Use</strong><small id="useSub">Nothing nearby</small></span><span class="use-key">E</span></button>
+      </div>
+
+      <div id="interactHint" class="interact-hint" hidden></div>
+    </div>
+
+    <!-- in-vent panel -->
+    <div id="ventPanel" class="vent-panel" hidden>
+      <p class="eyebrow">VENT NETWORK</p>
+      <h3 id="ventTitle">West Walk</h3>
+      <div id="ventList" class="vent-list"></div>
+      <button id="btnVentExit" class="secondary-btn" type="button">Climb out</button>
+    </div>
+
+    <!-- camera bar -->
+    <div id="camsBar" class="cams-bar" hidden>
+      <div class="cams-copy"><span class="live-dot red"></span><strong>SECURITY FEED</strong><span id="camsHint">Watch the halls. Impostors can see you at the desk.</span></div>
+      <div id="camBtns" class="cam-btns"></div>
+      <button id="btnCamLeave" class="secondary-btn" type="button">Leave cameras</button>
+    </div>
+  </section>
+
+  <!-- ============================== MEETING ============================== -->
+  <section id="screen-meeting" class="screen meeting" hidden>
+    <canvas id="meetStars" class="stars-canvas" aria-hidden="true"></canvas>
+    <div class="meeting-wrap">
+      <header class="meeting-head">
+        <div>
+          <p class="eyebrow" id="meetKicker">EMERGENCY MEETING</p>
+          <h2 id="meetTitle">Someone called a meeting.</h2>
+        </div>
+        <div class="meet-timer">
+          <span id="meetPhaseLabel">DISCUSSION</span>
+          <strong id="meetTimer">15</strong>
+        </div>
+      </header>
+      <div class="meeting-body">
+        <div class="meet-left">
+          <div id="meetTable" class="meet-table"></div>
+          <div class="vote-actions">
+            <p id="voteNote">Talk it out, then pick a suspect.</p>
+            <div class="vote-btns">
+              <button id="btnSkipVote" class="secondary-btn" type="button">Skip vote</button>
+              <button id="btnConfirmVote" class="primary-btn small" type="button" disabled><span>Confirm vote</span></button>
+            </div>
+          </div>
+        </div>
+        <aside class="chat-panel">
+          <div class="chat-head"><span>COMMS LOG</span><span id="chatCount">LIVE</span></div>
+          <div id="chatLog" class="chat-log" aria-live="polite"></div>
+          <div id="quickChat" class="quick-chat"></div>
+        </aside>
+      </div>
+    </div>
+    <div id="meetGhost" class="meet-ghost" hidden><span>GHOST CHANNEL</span> You can watch the meeting, but the living cannot hear you.</div>
+  </section>
+
+  <!-- ============================== EJECTION ============================== -->
+  <section id="screen-eject" class="screen eject" hidden>
+    <canvas id="ejectCanvas"></canvas>
+    <div class="eject-wrap">
+      <p class="eyebrow" id="ejectKicker">AIRLOCK CYCLE</p>
+      <h2 id="ejectName">Nova was ejected.</h2>
+      <p id="ejectNote" class="eject-note"></p>
+      <p id="ejectRemaining" class="eject-remaining"></p>
+      <button id="btnEjectSkip" class="text-btn light" type="button">Skip ▸</button>
+    </div>
+  </section>
+
+  <!-- ============================== GAME OVER ============================== -->
+  <section id="screen-over" class="screen over" hidden>
+    <canvas id="overStars" class="stars-canvas" aria-hidden="true"></canvas>
+    <div class="over-wrap">
+      <div class="over-card">
+        <p class="eyebrow" id="overKicker">MISSION COMPLETE</p>
+        <h2 id="overTitle">Crewmates win</h2>
+        <p id="overReason" class="over-reason"></p>
+        <div id="overBeans" class="over-beans"></div>
+        <div id="overStats" class="over-stats"></div>
+        <div class="over-actions">
+          <button id="btnAgain" class="primary-btn" type="button"><span>Play again</span><span class="btn-arrow" aria-hidden="true">→</span></button>
+          <button id="btnLobby" class="secondary-btn" type="button">Back to lobby</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== MODALS ============================== -->
+  <div id="taskModal" class="modal" hidden>
+    <div class="modal-card task-modal-card" role="dialog" aria-modal="true" aria-labelledby="taskTitle">
+      <header class="modal-head">
+        <div><p class="eyebrow" id="taskRoom">ELECTRICAL</p><h2 id="taskTitle">Fix Wiring</h2></div>
+        <button id="btnTaskClose" class="close-btn" type="button" aria-label="Close task">✕</button>
+      </header>
+      <div id="taskBody" class="task-body"></div>
+      <footer class="modal-foot"><p id="taskHint">Finish the task to tick it off your list.</p></footer>
+    </div>
+  </div>
+
+  <div id="sabMenu" class="modal" hidden>
+    <div class="modal-card sab-card" role="dialog" aria-modal="true" aria-labelledby="sabTitle">
+      <header class="modal-head">
+        <div><p class="eyebrow">IMPOSTOR CONTROLS</p><h2 id="sabTitle">Sabotage</h2></div>
+        <button id="btnSabClose" class="close-btn" type="button" aria-label="Close sabotage menu">✕</button>
+      </header>
+      <div id="sabList" class="sab-list"></div>
+      <div id="sabDoors" class="sab-doors" hidden>
+        <p class="sab-doors-title">Seal every door in which room?</p>
+        <div id="sabDoorGrid" class="sab-door-grid"></div>
+      </div>
+      <footer class="modal-foot"><p id="sabNote">One sabotage at a time. Fixes are announced to the crew.</p></footer>
+    </div>
+  </div>
+
+  <div id="adminModal" class="modal" hidden>
+    <div class="modal-card map-modal-card" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
+      <header class="modal-head">
+        <div><p class="eyebrow">ADMIN TABLE · LIVE</p><h2 id="adminTitle">Crew signal tracker</h2></div>
+        <button id="btnAdminClose" class="close-btn" type="button" aria-label="Close admin table">✕</button>
+      </header>
+      <div class="map-stage"><canvas id="adminCanvas"></canvas></div>
+      <footer class="modal-foot"><p id="adminCount">0 signals detected</p></footer>
+    </div>
+  </div>
+
+  <div id="mapModal" class="modal" hidden>
+    <div class="modal-card map-modal-card" role="dialog" aria-modal="true" aria-labelledby="mapTitle">
+      <header class="modal-head">
+        <div><p class="eyebrow">ISV MERIDIAN · DECK PLAN</p><h2 id="mapTitle">Ship map</h2></div>
+        <button id="btnMapClose" class="close-btn" type="button" aria-label="Close map">✕</button>
+      </header>
+      <div class="map-stage"><canvas id="mapCanvas"></canvas></div>
+      <footer class="modal-foot"><p id="mapLegend">Your marker is shown in cyan. Yellow diamonds are your open tasks.</p></footer>
+    </div>
+  </div>
+
+  <div id="confirmModal" class="modal" hidden>
+    <div class="modal-card confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <header class="modal-head">
+        <div><p class="eyebrow">CONFIRM</p><h2 id="confirmTitle">Call an emergency meeting?</h2></div>
+      </header>
+      <p id="confirmText" class="confirm-text"></p>
+      <div class="confirm-actions">
+        <button id="btnConfirmNo" class="secondary-btn" type="button">Never mind</button>
+        <button id="btnConfirmYes" class="primary-btn small danger" type="button"><span>Confirm</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pauseModal" class="modal" hidden>
+    <div class="modal-card pause-card" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+      <header class="modal-head">
+        <div><p class="eyebrow">SUIT LINK</p><h2 id="pauseTitle">Paused</h2></div>
+        <button id="btnResumeX" class="close-btn" type="button" aria-label="Resume">✕</button>
+      </header>
+      <p id="pauseNote" class="confirm-text">The round is frozen. Bot timers, kills and sabotages are waiting for you.</p>
+      <div class="pause-actions">
+        <button id="btnResume" class="primary-btn small" type="button"><span>Resume round</span></button>
+        <button id="pauseSound" class="secondary-btn" type="button">Sound: on</button>
+        <button id="btnLeaveGame" class="secondary-btn danger-outline" type="button">Abandon to lobby</button>
+      </div>
+      <div class="pause-help">
+        <p><b>Goal:</b> Crewmates finish tasks or eject every impostor. Impostors win at equal numbers or by landing a critical sabotage.</p>
+        <p><b>Controls:</b> WASD / left-half drag to move. Use button or E to interact, report, fix or call meetings. Q kill · F sabotage · C vent · R report · Tab map.</p>
+        <p><b>Ghosts</b> drift through walls and can still finish their own tasks, but cannot vote, report or be killed.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="rotateNote" class="rotate-note" hidden>Turn your phone sideways for a wider view of the ship.</div>
+</div>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
